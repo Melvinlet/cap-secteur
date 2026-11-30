@@ -271,8 +271,14 @@ async function rejoindre(el, actuel = null) {
   document.querySelectorAll('input[name=secteur]').forEach(i => i.onchange = deps); deps();
   const c = await p;
   if (!c) return;
-  const choix = { secteurs: [c.secteur], departements: Object.keys(c).filter(k => k.startsWith('dep:')).map(k => k.slice(4)) };
-  if (!choix.departements.length) return toast('Coche au moins un département', 'warn');
+  const coches = Object.keys(c).filter(k => k.startsWith('dep:')).map(k => k.slice(4));
+  if (!coches.length) return toast('Coche au moins un département', 'warn');
+  // départements récupérés dans un autre secteur (ex. 16, 17) : on les garde
+  const duSecteur = ouvert.kit.secteurs[c.secteur]?.departements || [];
+  const ancien = ouvert.kit.secteurs[actuel?.secteurs?.[0]]?.departements || [];
+  const ailleurs = (actuel?.departements || []).filter(d => !duSecteur.includes(d) && !ancien.includes(d));
+  const departements = [...new Set([...coches, ...ailleurs])].sort();
+  const choix = { secteurs: [c.secteur, ...kitS.secteursPour(ouvert.kit, ailleurs).filter(n => n !== c.secteur)], departements };
   try {
     const res = await kitS.installer(ouvert.kit, ouvert.brute, ouvert.version, choix);
     toast(`Bienvenue : ${res.magasins} magasins chargés, avec le catalogue et les réglages de l'entreprise`);

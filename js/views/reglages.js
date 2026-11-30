@@ -141,13 +141,27 @@ export async function render(el) {
         ...(d[`mod:${k}:corps`] !== MODELES_RDV[k].corps ? { corps: d[`mod:${k}:corps`] } : {}) }]).filter(([, v]) => Object.keys(v).length)),
       frequencesPriorite: Object.fromEntries([1, 2, 3].map(p => [p, num('freq:' + p)])), gps: d.gps, itineraire: d.itineraire,
       cleTomTom: d.cleTomTom.trim(), fondCarte: d.fondCarte, coefRoute: num('coefRoute'), vitesseMoyenne: num('vitesseMoyenne'),
-      departements: d.departements.split(/[,;\s]+/).filter(Boolean),
+      departements: [...new Set(d.departements.split(/[,;\s]+/).filter(Boolean).map(x => x.padStart(2, '0')))].sort(),
       dureesEnseigne: Object.fromEntries(Object.entries(d).filter(([k]) => k.startsWith('duree:')).map(([k, v]) => [k.slice(6), Number(v)])),
       categoriesFrais: d.categoriesFrais.split('\n').map(x => x.trim()).filter(Boolean), tauxKm: num('tauxKm') || 0,
       joursTerrain: num('joursTerrain'), seuilDecoucher: num('seuilDecoucher'), decoucher: d.decoucher === 'on',
     });
     toast('Réglages enregistrés');
     if (depart.lat == null && depart.adresse) $('#locDepart').click();
+    // nouveaux départements : on va chercher leurs magasins dans le kit de l'équipe
+    const deps = [...new Set(d.departements.split(/[,;\s]+/).filter(Boolean).map(x => x.padStart(2, '0')))].sort();
+    if (deps.join() !== [...s.departements].map(String).sort().join()) {
+      try {
+        const k = await import('../services/kit.js');
+        const a = await k.adhesion();
+        if (a && deps.join() !== [...(a.departements || [])].sort().join()) {
+          toast('Chargement des magasins de tes départements…');
+          const r = await k.changerDepartements(deps);
+          if (r) toast(`${r.magasins} magasins dans tes départements${r.manquants.length ? ` · introuvable dans le kit : ${r.manquants.join(', ')}` : ''}`, r.manquants.length ? 'warn' : undefined);
+        }
+      } catch (e) { toast('Magasins non rechargés : ' + e.message, 'warn'); }
+      s.departements = deps;
+    }
   };
 
   $('#locDepart').onclick = async () => {

@@ -83,6 +83,30 @@ export async function installer(kit, brute, version, choix) {
   return r;
 }
 
+// Secteurs du kit qui contiennent au moins un de ces départements (un chef de secteur peut
+// récupérer des départements d'un autre secteur, ex. 16 et 17 du Sud-Ouest)
+export const secteursPour = (kit, deps) => Object.entries(kit.secteurs)
+  .filter(([, s]) => s.departements.some(d => deps.includes(d))).map(([nom]) => nom);
+
+// Départements changés dans Réglages : on recharge les magasins correspondants depuis le kit
+// (tes notes, RDV, tournées… restent ; rien n'est supprimé)
+export async function changerDepartements(deps) {
+  const a = await adhesion();
+  if (!a) return null;
+  const info = await infoKit();
+  if (!info) throw new Error('Kit entreprise introuvable en ligne');
+  const brute = new Uint8Array(a.cle);
+  const kit = await telecharger(info, brute);
+  const principal = a.secteurs?.[0];
+  const trouves = secteursPour(kit, deps);
+  const secteurs = trouves.includes(principal) ? [principal, ...trouves.filter(n => n !== principal)] : trouves;   // ton secteur reste en tête
+  const connus = new Set(secteurs.flatMap(n => kit.secteurs[n].departements));
+  const manquants = deps.filter(d => !connus.has(d));
+  if (!secteurs.length) return { magasins: 0, manquants };
+  const r = await installer(kit, brute, info.version, { secteurs, departements: deps.filter(d => connus.has(d)) });
+  return { magasins: r.magasins, manquants };
+}
+
 // Vérifie s'il existe une version plus récente et l'applique (appelé après chaque synchronisation)
 export async function mettreAJour({ forcer = false } = {}) {
   const a = await adhesion();
