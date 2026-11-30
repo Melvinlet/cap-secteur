@@ -96,6 +96,12 @@ dispatchEvent(new Event('cap-pret'));   // l'écran de lancement peut s'effacer
 placerPastille({ animer: false });
 // synchronisation automatique entre appareils (si un compte est configuré)
 import('./services/synchro.js').then(({ demarrer }) => demarrer());
+// départements ajoutés dans Réglages mais pas encore chargés depuis le kit : on rattrape au lancement
+setTimeout(() => import('./services/kit.js').then(k => k.alignerDepartements()).then(r => {
+  if (!r) return;
+  toast(`${r.magasins} magasins dans tes départements${r.manquants.length ? ` · introuvable dans le kit : ${r.manquants.join(', ')}` : ''}`);
+  route(null, { garder: true });
+}).catch(() => { /* hors ligne : réessayé au prochain lancement */ }), 3000);
 // étapes cochées « visité » avant la v1.8.4 : la visite manquante est créée (une fois, puis plus rien à faire)
 import('./services/visite.js').then(({ rattraperVisites }) => rattraperVisites()).then(n => { if (n) route(null, { garder: true }); }).catch(() => {});
 // petit indicateur de synchronisation (visible seulement si elle dure ou si quelque chose a été échangé)

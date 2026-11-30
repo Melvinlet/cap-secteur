@@ -103,8 +103,18 @@ export async function changerDepartements(deps) {
   const connus = new Set(secteurs.flatMap(n => kit.secteurs[n].departements));
   const manquants = deps.filter(d => !connus.has(d));
   if (!secteurs.length) return { magasins: 0, manquants };
-  const r = await installer(kit, brute, info.version, { secteurs, departements: deps.filter(d => connus.has(d)) });
+  const r = await installer(kit, brute, info.version, { secteurs, departements: deps.filter(d => connus.has(d)), demandes: deps });
   return { magasins: r.magasins, manquants };
+}
+
+// Les départements de Réglages font foi : s'ils diffèrent de ceux chargés depuis le kit, on recharge
+// (rattrape aussi les départements saisis avant la v1.21.3, qui n'allaient chercher aucun magasin)
+export const normaliserDeps = l => [...new Set((l || []).map(x => String(x).trim()).filter(Boolean).map(x => x.padStart(2, '0')))].sort();
+export async function alignerDepartements() {
+  const a = await adhesion();
+  const deps = normaliserDeps((await getSettings()).departements);
+  if (!a || !deps.length || deps.join() === normaliserDeps(a.demandes || a.departements).join()) return null;   // demandes : y compris ceux absents du kit
+  return changerDepartements(deps);
 }
 
 // Vérifie s'il existe une version plus récente et l'applique (appelé après chaque synchronisation)
@@ -117,7 +127,7 @@ export async function mettreAJour({ forcer = false } = {}) {
   let kit;
   try { kit = await telecharger(info, brute); }
   catch { return { erreur: 'Le code entreprise a changé : demande le nouveau code et rejoins à nouveau l\'équipe (Compte et synchronisation).' }; }
-  await installer(kit, brute, info.version, { secteurs: a.secteurs, departements: a.departements });
+  await installer(kit, brute, info.version, { secteurs: a.secteurs, departements: a.departements, ...(a.demandes ? { demandes: a.demandes } : {}) });
   return { version: info.version, nom: kit.nom };
 }
 

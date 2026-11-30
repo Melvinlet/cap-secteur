@@ -148,20 +148,16 @@ export async function render(el) {
     });
     toast('Réglages enregistrés');
     if (depart.lat == null && depart.adresse) $('#locDepart').click();
-    // nouveaux départements : on va chercher leurs magasins dans le kit de l'équipe
-    const deps = [...new Set(d.departements.split(/[,;\s]+/).filter(Boolean).map(x => x.padStart(2, '0')))].sort();
-    if (deps.join() !== [...s.departements].map(String).sort().join()) {
-      try {
-        const k = await import('../services/kit.js');
-        const a = await k.adhesion();
-        if (a && deps.join() !== [...(a.departements || [])].sort().join()) {
-          toast('Chargement des magasins de tes départements…');
-          const r = await k.changerDepartements(deps);
-          if (r) toast(`${r.magasins} magasins dans tes départements${r.manquants.length ? ` · introuvable dans le kit : ${r.manquants.join(', ')}` : ''}`, r.manquants.length ? 'warn' : undefined);
-        }
-      } catch (e) { toast('Magasins non rechargés : ' + e.message, 'warn'); }
-      s.departements = deps;
-    }
+    // départements : on va chercher leurs magasins dans le kit de l'équipe (si ce n'est pas déjà fait)
+    try {
+      const k = await import('../services/kit.js');
+      const a = await k.adhesion();
+      if (a && k.normaliserDeps(d.departements.split(/[,;\s]+/)).join() !== k.normaliserDeps(a.demandes || a.departements).join()) {
+        toast('Chargement des magasins de tes départements…');
+        const r = await k.alignerDepartements();
+        if (r) toast(`${r.magasins} magasins dans tes départements${r.manquants.length ? ` · introuvable dans le kit : ${r.manquants.join(', ')}` : ''}`, r.manquants.length ? 'warn' : undefined);
+      }
+    } catch (e) { toast('Magasins non rechargés : ' + e.message, 'warn'); }
   };
 
   $('#locDepart').onclick = async () => {
